@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Disable/Enable modules pre-post hibernation in Linux – Meganerd.nl</title>
+<meta name="description" content="Script for disabling kernel modules pre-hibernation and enabling them post-hibernation.">
+<link rel="stylesheet" href="../css/styles.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="../index.html#home"><img src="../images/meganerdlogo.png" alt="meganerd.nl – home" width="48" height="48"></a>
+    <nav aria-label="Main menu">
+      <a href="../index.html#home">Home</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#articles" aria-current="page">Articles</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+    <form class="search" role="search">
+      <label class="sr" for="q">Search this site</label>
+      <input id="q" type="search" placeholder="Search" autocomplete="off">
+      <ul class="results" id="results" hidden></ul>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p class="back"><a href="../index.html#articles">← Back to articles</a></p>
+  <article class="article">
+    <h1>Disable/Enable modules pre-post hibernation in Linux</h1>
+    <p class="date">Date: <time datetime="2024-12-30">December 30, 2024</time></p>
+    <p class="lead">Script for disabling kernel modules pre-hibernation and enabling them post-hibernation.</p>
+    <img src="../images/disable-enable-modules-pre-post-hibernation-in-linux/hibernation-900x.webp" alt="Hibernation illustration" width="332" height="332" decoding="async">
+
+  <p></p>
+
+    <p>I noticed my Wi-Fi module (<code>mt7921e</code>) stopped working every time my Framework 16 woke from hibernation, which left me without internet. I found out you can make pre/post sleep scripts, so I wrote a little one. You can replace the kernel module (here <code>mt7921e</code>) with the one you need. Place the script in <code>/usr/lib/systemd/system-sleep</code> (systemd) or <code>/etc/elogind/system-sleep</code> (non-systemd) and you’re good to go. Don’t forget to make the script executable (<code>chmod +x hibernate-pre-post.sh</code>).</p>
+    <p>It’s also on my <a href="https://github.com/MeganerdNL/hibernate-pre-post.sh/blob/main/hibernate-pre-post.sh" target="_blank" title="hibernate-pre-post.sh on GitHub">GitHub</a>. An earlier version of the script was posted in the <a href="https://community.frame.work/t/guide-solution-for-wifi-problems-after-hibernate-non-systemd/52332" target="_blank" title="hibernate-pre-post.sh on Framework Community">Framework Community</a>.</p>
+
+<pre><code>#!/bin/bash
+#
+# You should place this script in:
+# - '/usr/lib/systemd/system-sleep' (systemd)
+# - '/etc/elogind/system-sleep' (non-systemd)
+# and make it executable.
+# See 'man 1 loginctl', section 'Hook directories' for more information.
+#
+# Some devices do not function after hibernate, this script can solve that problem.
+# It disables kernel module(s) pre-hibernate and enables kernel module(s) post-hibernate.
+# You can add "hybrid-sleep" in the script too, if you use that.
+#
+#
+# Module name(s): see output of 'lspci -knn'. Change below value to match your system.
+# Add more modules if needed (and in the script below too).
+WiFiModule=mt7921e
+
+case "$1 $2" in
+  "pre hibernate" | "pre suspend-then-hibernate")
+    modprobe -r $WiFiModule
+    ;;
+  "post hibernate" | "post suspend-then-hibernate")
+    modprobe $WiFiModule
+    ;;
+  *)
+    :
+    ;;
+esac</code></pre>
+  </article>
+</main>
+
+<footer>&copy; <span id="year"></span> Meganerd.nl</footer>
+
+</body>
+</html>

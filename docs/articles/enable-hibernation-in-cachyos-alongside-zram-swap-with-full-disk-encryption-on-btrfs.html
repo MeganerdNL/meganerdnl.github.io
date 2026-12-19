@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enable hibernation in CachyOS alongside zram swap with full disk encryption on BTRFS – Meganerd.nl</title>
+<meta name="description" content="How to enable hibernation in CachyOS alongside zram swap with full disk encryption on BTRFS.">
+<link rel="stylesheet" href="../css/styles.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="../index.html#home"><img src="../images/meganerdlogo.png" alt="meganerd.nl – home" width="48" height="48"></a>
+    <nav aria-label="Main menu">
+      <a href="../index.html#home">Home</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#articles" aria-current="page">Articles</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+    <form class="search" role="search">
+      <label class="sr" for="q">Search this site</label>
+      <input id="q" type="search" placeholder="Search" autocomplete="off">
+      <ul class="results" id="results" hidden></ul>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p class="back"><a href="../index.html#articles">← Back to articles</a></p>
+  <article class="article">
+    <h1>Enable hibernation in CachyOS alongside zram swap with full disk encryption on BTRFS</h1>
+    <p class="date">Date: <time datetime="2024-12-29">December 29, 2024</time></p>
+    <p class="lead">How to enable hibernation in CachyOS alongside zram swap with full disk encryption on BTRFS.</p>
+    <img src="../images/enable-hibernation-in-cachyos-alongside-zram-swap-with-full-disk-encryption-on-btrfs/cachyos-hibernate-900x.webp" alt="Hibernation illustration Zram" width="384" height="384" decoding="async">
+
+  <p></p>
+
+    <p>I use <a href="https://cachyos.org/" target="_blank" title="CachyOS.org">CachyOS</a> on my laptop at the moment. I like to use hibernation, especially suspend-then-hibernate, but it’s not easy to enable in CachyOS: no swap partition or swapfile is created by default, because CachyOS uses <a href="https://wiki.archlinux.org/title/Zram" target="_blank" title="Zram Arch Linux wiki">zram</a>. I wanted to use hibernation without losing the advantages of zram, so I went for a large, low-priority swapfile alongside zram. I use the default filesystem of CachyOS, <a href="https://btrfs.readthedocs.io/en/latest/Introduction.html" target="_blank" title="BTRFS">BTRFS</a>, with full disk encryption. This guide is only for people who use the systemd-boot bootloader. Here’s how I did it. Do this at your own risk: I am not responsible for mistakes I made or you make.</p>
+
+    <h2>Steps to enable hibernation</h2>
+
+    <h3>1. Create a subvolume for your swapfile</h3>
+<pre><code>sudo btrfs subvolume create /swap</code></pre>
+
+    <h3>2. Calculate the size of your swapfile</h3>
+    <p>It’s your zram size + your RAM size. You can see the size of your zram with:</p>
+<pre><code>swapon --show</code></pre>
+    <p>My zram was 30GB and my RAM is 30GB, so my swapfile needs to be 60GB. That’s a lot of space, but not a problem for me.</p>
+
+    <h3>3. Create the swapfile</h3>
+<pre><code>sudo btrfs filesystem mkswapfile --size 60g --uuid clear /swap/swapfile</code></pre>
+
+    <h3>4. Find the UUID of the (virtual) device where the swapfile resides and copy it for later use</h3>
+<pre><code>sudo findmnt -no UUID -T /swap/swapfile</code></pre>
+    <p>You will get something like 58239ee3-aa2b-32ef-b7b2-2f591ee2251b.</p>
+
+    <h3>5. Get the swapfile offset and copy it for later use</h3>
+<pre><code>sudo btrfs inspect-internal map-swapfile -r /swap/swapfile</code></pre>
+    <p>You will get something like 52635.</p>
+
+    <h3>6. Add the kernel parameters from steps 4 and 5</h3>
+    <p>Edit the file <i>/etc/sdboot-manage.conf</i> and add <i>resume=UUID=[step 4]</i> and <i>resume_offset=[step 5]</i> to <i>LINUX_OPTIONS=</i>. It will look something like this:</p>
+<pre><code>LINUX_OPTIONS="zswap.enabled=0 resume=UUID=58239ee3-aa2b-32ef-b7b2-2f591ee2251b resume_offset=52635 nowatchdog splash"</code></pre>
+
+    <h3>7. Regenerate all systemd-boot entries with the following command</h3>
+<pre><code>sudo sdboot-manage gen</code></pre>
+
+    <h3>8. Configure initramfs: add the resume hook</h3>
+    <p>Edit the file <i>/etc/mkinitcpio.conf</i> and add <i>resume</i> to <i>HOOKS=</i>. It must be <u>after</u> <i>udev</i> and <i>encrypt</i>. It will look something like this:</p>
+<pre><code>HOOKS=(base udev autodetect microcode kms modconf block keyboard keymap consolefont plymouth encrypt resume filesystems)</code></pre>
+
+    <h3>9. Regenerate initramfs</h3>
+<pre><code>sudo mkinitcpio -P</code></pre>
+
+    <h3>10. Add swapfile to fstab with low priority</h3>
+    <p>Edit the file <i>/etc/fstab</i> and add this as the last line:</p>
+<pre><code>/swap/swapfile none swap defaults,pri=0 0 0</code></pre>
+
+    <h3>11. Enable swap on the running system</h3>
+<pre><code>sudo swapon /swap/swapfile</code></pre>
+
+    <h3>12. Check if swap is enabled</h3>
+<pre><code>swapon --show</code></pre>
+    <p>You should now see something like:</p>
+<pre><code>NAME           TYPE       SIZE USED PRIO
+/swap/swapfile file        60G   0B    0
+/dev/zram0     partition 30,7G 6,3M  100</code></pre>
+
+    <h3>13. Reboot your system</h3>
+
+  <p></p>
+
+<p>After the reboot, hibernation should be available in the settings of your desktop environment (if you use one). You can also test it on the command line with:</p>
+
+<pre><code>sudo systemctl hibernate</code></pre>
+
+    <h2>Suspend then hibernate</h2>
+    <p>If you’re a fan of suspend-then-hibernate, like me (ideal for laptops if you ask me), edit the file <i>/etc/systemd/sleep.conf</i>, remove the # in front of <i>HibernateDelaySec=</i> and add the number of seconds. I use 7200 seconds (2 hours). After that, you also need to configure it in your desktop environment. GNOME has no setting for it, but KDE Plasma (Settings-Power Management) does.</p>
+
+  <p></p>
+
+<p>/etc/systemd/sleep.conf</p>
+<pre><code>[Sleep]
+#AllowSuspend=yes
+#AllowHibernation=yes
+#AllowSuspendThenHibernate=yes
+#AllowHybridSleep=yes
+#SuspendState=mem standby freeze
+#HibernateMode=platform shutdown
+#MemorySleepMode=
+HibernateDelaySec=7200
+#HibernateOnACPower=yes
+#SuspendEstimationSec=60min</code></pre>
+
+    <h2>Sources used</h2>
+    <p><a href="https://wiki.cachyos.org/configuration/boot_manager_configuration/" target="_blank">Boot Manager Configuration in CachyOS</a></p>
+    <p><a href="https://wiki.archlinux.org/title/Power_management/Suspend_and_hibernate" target="_blank">Suspend and Hibernate at ArchWiki</a></p>
+    <p><a href="https://wiki.archlinux.org/title/Btrfs" target="_blank">BTRFS at ArchWiki</a></p>
+    <p><a href="https://community.frame.work/t/guide-framework-16-hibernate-w-swapfile-setup-on-fedora-40/53080" target="_blank">Framework Community</a></p>
+
+  </article>
+</main>
+
+<footer>&copy; <span id="year"></span> Meganerd.nl</footer>
+
+</body>
+</html>

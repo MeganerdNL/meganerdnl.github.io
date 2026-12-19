@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPNsense with KPN fiber and iTV – Meganerd.nl</title>
+<meta name="description" content="Set up OPNsense with KPN fiber and iTV in the Netherlands, without the KPN modem.">
+<link rel="stylesheet" href="../css/styles.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="../index.html#home"><img src="../images/meganerdlogo.png" alt="meganerd.nl – home" width="48" height="48"></a>
+    <nav aria-label="Main menu">
+      <a href="../index.html#home">Home</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#articles" aria-current="page">Articles</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+    <form class="search" role="search">
+      <label class="sr" for="q">Search this site</label>
+      <input id="q" type="search" placeholder="Search" autocomplete="off">
+      <ul class="results" id="results" hidden></ul>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p class="back"><a href="../index.html#articles">← Back to articles</a></p>
+  <article class="article">
+    <h1>OPNsense with KPN fiber and iTV</h1>
+    <p class="date">Date: <time datetime="2025-02-03">February 3, 2025</time></p>
+    <p class="lead">Set up OPNsense with KPN fiber and iTV in the Netherlands, without the KPN modem.</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/opnsense-kpn-900x.webp" alt="OPNsense and KPN fiber illustration" width="357" height="356" decoding="async">
+
+  <p></p>
+
+    <h2>Introduction</h2>
+    <p>You can use an <a href="https://opnsense.org/" target="_blank" title="OPNsense.org">OPNsense</a> box as a modem for KPN fiber (KPN glasvezel) in the Netherlands. With this setup, you don’t need the KPN modem and you can also make interactive TV (iTV) work. This way, you have full control over your fiber internet connection at home. The setup below places iTV in a separate IoT VLAN. I also have telephony set up, which I will cover in a separate article. I used several resources, which I updated or adapted to my needs:</p>
+    <ul>
+      <li><a href="https://wiki.kaldenhoven.org/nl/Computer/Netwerk/opnsense-kpn-glasvezel" target="_blank" title="OPNSense en KPN Glasvezel setup (2023) - Kaldenhoven">OPNSense en KPN Glasvezel setup (2023)</a> - Dutch</li>
+      <li><a href="https://thecloudadmin.nl/blog/2021/10/27/setting-up-opnsense-for-kpn-ftth/" target="_blank" title="Setting up OPNsense for KPN FttH (KPN Glasvezel)">Setting up OPNsense for KPN FttH (KPN Glasvezel)</a></li>
+    </ul>
+    <p>KPN splits the traffic on the physical in/out (WAN) port into two VLANs. You’ll have to set these up in OPNsense:</p>
+    <ul>
+      <li>A VLAN with tag <strong><em>6</em></strong> for “normal” internet</li>
+      <li>A VLAN with tag <strong><em>4</em></strong> for iTV</li>
+    </ul>
+    <p>The ranges for iTV are <strong><em>10.0.0.0/8</em></strong>, <strong><em>213.75.0.0/16</em></strong> and <strong><em>217.166.0.0/16</em></strong>. Don’t worry: if you follow the instructions below, everything should become clear.</p>
+
+    <h3>Hardware and software</h3>
+    <p>You need decent hardware for your OPNsense box, as KPN fiber uses PPPoE. This requires a fast enough CPU; single-core performance is especially important. I use a <a href="https://eu.protectli.com/product/vp2420/" target="_blank" title="Protectli VP 2420">Protectli VP2420</a> which is fast enough for 1 Gbit/s fiber up and down with iTV and telephony. At the time of writing I’m using OPNsense version <strong>25.1</strong> which is based on <a href="https://www.freebsd.org/" target="_blank" title="FreeBSD.org">FreeBSD</a> 14.2-RELEASE.</p>
+
+    <h2>Installation</h2>
+
+    <h3>IoT VLAN on main LAN</h3>
+    <p>If you want to follow this guide to the letter, you should first create an IoT VLAN <em>on your main LAN</em> interface (<strong><em>Interfaces-Devices-VLAN</em></strong>), give it access to the internet and, of course, shield it off from the rest of your LAN. How to do this is beyond the scope of this article. You could also place the KPN iTV devices in your main LAN, but then you will have to adjust some of the steps below. The IoT VLAN I created is called <strong>VL_IoT</strong>, but you can give it any name.</p>
+
+    <h3>Create VLANs on the main interface (WAN)</h3>
+    <p>Go to <strong><em>Interfaces-Devices-VLAN</em></strong> and create two VLANs on the main (WAN) interface of your OPNsense box.</p>
+    <table>
+      <caption>Internet</caption>
+      <tbody>
+        <tr><th scope="row">Device</th><td>vlan00.06</td></tr>
+        <tr><th scope="row">Parent</th><td>The interface where the WAN cable goes</td></tr>
+        <tr><th scope="row">VLAN tag</th><td>6</td></tr>
+        <tr><th scope="row">VLAN priority</th><td>Best Effort (0, default)</td></tr>
+        <tr><th scope="row">Description</th><td>VL_KPN_INET</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>iTV</caption>
+      <tbody>
+        <tr><th scope="row">Device</th><td>vlan00.04</td></tr>
+        <tr><th scope="row">Parent</th><td>The interface where the WAN cable goes</td></tr>
+        <tr><th scope="row">VLAN tag</th><td>4</td></tr>
+        <tr><th scope="row">VLAN priority</th><td>Best Effort (0, default)</td></tr>
+        <tr><th scope="row">Description</th><td>VL_KPN_iTV</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/vlan06-2400x2400.webp" alt="OPNsense screen for the VLAN with tag 6 (internet)" width="1111" height="430" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/vlan04-2400x2400.webp" alt="OPNsense screen for the VLAN with tag 4 (iTV)" width="1113" height="435" loading="lazy" decoding="async">
+
+  <p></p>
+
+    <h3>Assign interfaces to the newly created VLANs</h3>
+    <p>You can find Interface Assignments under <strong><em>Interfaces-Assignments</em></strong>:</p>
+    <ul>
+      <li>Assign <strong><em>WAN</em></strong> to the newly created VLAN with tag 6 (vlan00.06 in this example)</li>
+      <li>Assign a new interface to the newly created VLAN with tag 4 (vlan00.04 in this example)</li>
+    </ul>
+    <p>In the screenshot below you will see I have more VLANs in my setup. You will also see that the name of the <strong><em>Device</em></strong> in <strong><em>WAN</em></strong> is different from what you will see at home: that is because I had already set up PPPoE when I made the screenshot. We will set up PPPoE in the next step. As long as you select the right VLAN (with tag 6) you are good to go. Save and go to the next step.</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/interface-assignments-2400x2400.webp" alt="OPNsense interface assignments overview" width="2099" height="648" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Configure WAN interface</h3>
+    <p>Under <strong><em>Interfaces-[WAN]</em></strong> (leave everything else unchanged):</p>
+    <p>Note: the MTU of 1508 here gives the PPPoE connection an MTU of 1500, which KPN supports.</p>
+    <table>
+      <caption>Basic Configuration</caption>
+      <tbody>
+        <tr><th scope="row">Enable</th><td>Checked</td></tr>
+        <tr><th scope="row">Description</th><td>WAN</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>Generic Configuration</caption>
+      <tbody>
+        <tr><th scope="row">Block private networks</th><td>Checked</td></tr>
+        <tr><th scope="row">Block bogon networks</th><td>Checked</td></tr>
+        <tr><th scope="row">IPv4 Configuration Type</th><td>PPPoE</td></tr>
+        <tr><th scope="row">IPv6 Configuration Type</th><td>DHCPv6</td></tr>
+        <tr><th scope="row">MTU</th><td>1508</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>DHCPv6 client configuration</caption>
+      <tbody>
+        <tr><th scope="row">Use VLAN priority</th><td>Disabled</td></tr>
+        <tr><th scope="row">Configuration Mode</th><td>Basic</td></tr>
+        <tr><th scope="row">Prefix Delegation Size</th><td>48</td></tr>
+        <tr><th scope="row">Request prefix only</th><td>Checked</td></tr>
+        <tr><th scope="row">Send prefix hint</th><td>Unchecked</td></tr>
+      </tbody>
+    </table>
+    <p>Click <strong><em>Save</em></strong> and <strong><em>Apply Changes</em></strong>.</p>
+    <p>Then, in the same window, under Point-to-Point configuration, click Advanced and then the text that says: <strong><em>Click here for PPP-specific configuration options. Save first if you made changes.</em></strong> You can <em>also</em> reach this configuration by going to: <strong><em>Interfaces-Devices-Point-to-Point</em></strong>.</p>
+    <p>Click the + sign and add the following information (leave the rest alone).</p>
+    <p>The username and password are not important; you can fill in anything.</p>
+    <table>
+      <caption>PPPoE configuration</caption>
+      <tbody>
+        <tr><th scope="row">Link Type</th><td>PPPoE</td></tr>
+        <tr><th scope="row">Link interface(s)</th><td>vlan00.06</td></tr>
+        <tr><th scope="row">Username</th><td>internet</td></tr>
+        <tr><th scope="row">Password</th><td>internet</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/interface-wan-2400x2400.webp" alt="OPNsense WAN interface settings" width="928" height="1107" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/pppoe-2400x2400.webp" alt="OPNsense PPPoE point-to-point settings" width="968" height="772" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Configure iTV interface</h3>
+    <p>Under <strong><em>Interfaces-[VL_KPN_iTV]</em></strong> (leave everything else unchanged):</p>
+    <table>
+      <caption>Basic Configuration</caption>
+      <tbody>
+        <tr><th scope="row">Enable</th><td>Checked</td></tr>
+        <tr><th scope="row">Description</th><td>VL_KPN_iTV</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>Generic Configuration</caption>
+      <tbody>
+        <tr><th scope="row">Block private networks</th><td>Unchecked</td></tr>
+        <tr><th scope="row">Block bogon networks</th><td>Unchecked</td></tr>
+        <tr><th scope="row">IPv4 Configuration Type</th><td>DHCP</td></tr>
+        <tr><th scope="row">IPv6 Configuration Type</th><td>None</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>DHCP client configuration</caption>
+      <tbody>
+        <tr><th scope="row">Configuration Mode</th><td>Advanced</td></tr>
+        <tr><th scope="row">Lease Requirements - Send Options</th><td>dhcp-class-identifier "IPTV_RG"</td></tr>
+        <tr><th scope="row">Lease Requirements - Request Options</th><td>subnet-mask, routers, classless-routes</td></tr>
+      </tbody>
+    </table>
+    <p>NB: the quotes are <strong>required</strong> under Send Options.</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/interface-itv-2400x2400.webp" alt="OPNsense iTV interface settings" width="984" height="1428" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Firewall settings</h3>
+    <p>Under <strong><em>Firewall-Aliases</em></strong> make an alias for KPN iTV hosts and click Apply:</p>
+    <table>
+      <caption>Edit Alias</caption>
+      <tbody>
+        <tr><th scope="row">Enabled</th><td>Checked</td></tr>
+        <tr><th scope="row">Name</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">Type</th><td>Network(s)</td></tr>
+        <tr><th scope="row">Content</th><td>10.0.0.0/8 213.75.0.0/16 217.166.0.0/16</td></tr>
+        <tr><th scope="row">Description</th><td>Hosts KPN iTV</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-alias-itv-2400x2400.webp" alt="OPNsense firewall alias for KPN iTV hosts" width="1489" height="569" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Firewall rules IoT interface</h3>
+    <p>Under <strong><em>Firewall-Rules-VL_IoT</em></strong> (or whatever your IoT VLAN is called) make two new rules:</p>
+    <table>
+      <caption>Rule 1 VL_IoT</caption>
+      <tbody>
+        <tr><th scope="row">Action</th><td>Pass</td></tr>
+        <tr><th scope="row">Interface</th><td>VL_IoT (or whatever your IoT VLAN is called)</td></tr>
+        <tr><th scope="row">Direction</th><td>in</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>IGMP</td></tr>
+        <tr><th scope="row">Source</th><td>any</td></tr>
+        <tr><th scope="row">Destination</th><td>any</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV - allow IGMP</td></tr>
+        <tr><th scope="row">allow options</th><td>Checked</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>Rule 2 VL_IoT</caption>
+      <tbody>
+        <tr><th scope="row">Action</th><td>Pass</td></tr>
+        <tr><th scope="row">Interface</th><td>VL_IoT (or whatever your IoT VLAN is called)</td></tr>
+        <tr><th scope="row">Direction</th><td>in</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>any</td></tr>
+        <tr><th scope="row">Source</th><td>any</td></tr>
+        <tr><th scope="row">Destination</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV - allow access to KPN iTV hosts</td></tr>
+        <tr><th scope="row">allow options</th><td>Checked</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-iot-detail1-2400x2400.webp" alt="OPNsense IoT firewall rule 1 details" width="1938" height="1912" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-iot-detail2-2400x2400.webp" alt="OPNsense IoT firewall rule 2 details" width="1838" height="1922" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <p>The end result is then:</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-iot-overview-2400x2400.webp" alt="OPNsense IoT firewall rules overview" width="2102" height="376" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Firewall rules KPN_iTV interface</h3>
+    <p>Under <strong><em>Firewall-Rules-VL_KPN_iTV</em></strong> make three new rules:</p>
+    <table>
+      <caption>Rule 1 VL_KPN_iTV</caption>
+      <tbody>
+        <tr><th scope="row">Action</th><td>Pass</td></tr>
+        <tr><th scope="row">Interface</th><td>VL_KPN_iTV</td></tr>
+        <tr><th scope="row">Direction</th><td>in</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>IGMP</td></tr>
+        <tr><th scope="row">Source</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">Destination</th><td>224.0.0.0/4</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV allow IGMP in</td></tr>
+        <tr><th scope="row">allow options</th><td>Checked</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>Rule 2 VL_KPN_iTV</caption>
+      <tbody>
+        <tr><th scope="row">Action</th><td>Pass</td></tr>
+        <tr><th scope="row">Interface</th><td>VL_KPN_iTV</td></tr>
+        <tr><th scope="row">Direction</th><td>out</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>IGMP</td></tr>
+        <tr><th scope="row">Source</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">Destination</th><td>224.0.0.0/4</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV allow IGMP out</td></tr>
+        <tr><th scope="row">allow options</th><td>Checked</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>Rule 3 VL_KPN_iTV</caption>
+      <tbody>
+        <tr><th scope="row">Action</th><td>Pass</td></tr>
+        <tr><th scope="row">Interface</th><td>VL_KPN_iTV</td></tr>
+        <tr><th scope="row">Direction</th><td>in</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>UDP</td></tr>
+        <tr><th scope="row">Source</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">Destination</th><td>224.0.0.0/4</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV allow UDP in</td></tr>
+        <tr><th scope="row">allow options</th><td>Checked</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-itv-detail1-2400x2400.webp" alt="OPNsense iTV firewall rule 1 details" width="1819" height="1946" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-itv-detail2-2400x2400.webp" alt="OPNsense iTV firewall rule 2 details" width="1875" height="1954" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-itv-detail3-2400x2400.webp" alt="OPNsense iTV firewall rule 3 details" width="1774" height="1952" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <p>The end result is then:</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-rules-itv-overview-2400x2400.webp" alt="OPNsense iTV firewall rules overview" width="2098" height="495" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Firewall NAT outbound rules</h3>
+    <p>Under <strong><em>Firewall-NAT-Outbound</em></strong>:</p>
+    <p>First check Hybrid Mode and Save.</p>
+    <p>Make a new Outbound Rule:</p>
+    <table>
+      <caption>NAT Outbound</caption>
+      <tbody>
+        <tr><th scope="row">Interface</th><td>VL_KPN_iTV</td></tr>
+        <tr><th scope="row">TCP/IP Version</th><td>IPv4</td></tr>
+        <tr><th scope="row">Protocol</th><td>any</td></tr>
+        <tr><th scope="row">Source address</th><td>VL_IoT net (or whatever your IoT VLAN is called)</td></tr>
+        <tr><th scope="row">Destination address</th><td>KPN_iTV_Hosts</td></tr>
+        <tr><th scope="row">translation/target</th><td>VL_KPN_iTV address</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV outbound</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-nat-outbound-detail-2400x2400.webp" alt="OPNsense NAT outbound rule details" width="864" height="982" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <p>The end result is then:</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/firewall-nat-outbound-overview-2400x2400.webp" alt="OPNsense NAT outbound rules overview" width="2104" height="738" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>IGMP Proxy</h3>
+    <p>KPN uses <a href="https://en.wikipedia.org/wiki/Multicast" target="_blank" title="Multicast on Wikipedia">multicast</a> to deliver TV streams. To route this traffic, you should use IGMP Proxy. Your switch(es) should also support <a href="https://en.wikipedia.org/wiki/IGMP_snooping" target="_blank" title="IGMP snooping on Wikipedia">IGMP Snooping</a> and of course you must enable it in their settings. The iTV boxes will switch to <a href="https://en.wikipedia.org/wiki/Unicast" target="_blank" title="Unicast on Wikipedia">unicast</a> if you don’t enable this (but it will still work, as far as I know). Switching channels is faster with it enabled.</p>
+    <p>To use it, you must install a plugin in OPNsense called <strong><em>IGMP Proxy</em></strong>.</p>
+    <ul>
+      <li>Navigate to System-Firmware-Plugins</li>
+      <li>Find <strong><em>os-igmp-proxy</em></strong> and install it</li>
+    </ul>
+    <p>Navigate to Services-IGMP Proxy and add an upstream and a downstream rule using the + sign:</p>
+    <table>
+      <caption>IGMP Proxy upstream</caption>
+      <tbody>
+        <tr><th scope="row">Interface</th><td>VL_KPN_iTV</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV</td></tr>
+        <tr><th scope="row">Type</th><td>Upstream Interface</td></tr>
+        <tr><th scope="row">Network(s)</th><td>10.0.0.0/8<br>213.75.0.0/16<br>217.166.0.0/16</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <table>
+      <caption>IGMP Proxy downstream</caption>
+      <tbody>
+        <tr><th scope="row">Interface</th><td>VL_IoT (or whatever your IoT VLAN is called)</td></tr>
+        <tr><th scope="row">Description</th><td>KPN iTV</td></tr>
+        <tr><th scope="row">Type</th><td>Downstream Interface</td></tr>
+        <tr><th scope="row">Network(s)</th><td>172.16.30.0/24 (or whatever the subnet of your IoT VLAN is)</td></tr>
+      </tbody>
+    </table>
+
+  <p></p>
+
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/igmp-proxy-upstream-2400x2400.webp" alt="OPNsense IGMP proxy upstream settings" width="2105" height="727" loading="lazy" decoding="async">
+    <p></p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/igmp-proxy-downstream-2400x2400.webp" alt="OPNsense IGMP proxy downstream settings" width="2100" height="622" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <p>The end result is then:</p>
+    <img src="../images/opnsense-with-kpn-fiber-and-itv/igmp-proxy-overview-2400x2400.webp" alt="OPNsense IGMP proxy overview" width="2102" height="308" loading="lazy" decoding="async">
+
+    <p></p>
+
+    <h3>Finalize</h3>
+    <p>Add your iTV boxes to the IoT VLAN.<br>
+	You should now have working internet and iTV on KPN fiber.</p>
+  </article>
+</main>
+
+<footer>&copy; <span id="year"></span> Meganerd.nl</footer>
+
+</body>
+</html>

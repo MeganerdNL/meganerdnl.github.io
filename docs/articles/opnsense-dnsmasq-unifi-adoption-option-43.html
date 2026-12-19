@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OPNsense dnsmasq + UniFi adoption (option 43) – Meganerd.nl</title>
+<meta name="description" content="OPNsense dnsmasq + UniFi adoption: how to implement DHCP option 43.">
+<link rel="stylesheet" href="../css/styles.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="../index.html#home"><img src="../images/meganerdlogo.png" alt="meganerd.nl – home" width="48" height="48"></a>
+    <nav aria-label="Main menu">
+      <a href="../index.html#home">Home</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#articles" aria-current="page">Articles</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+    <form class="search" role="search">
+      <label class="sr" for="q">Search this site</label>
+      <input id="q" type="search" placeholder="Search" autocomplete="off">
+      <ul class="results" id="results" hidden></ul>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p class="back"><a href="../index.html#articles">← Back to articles</a></p>
+  <article class="article">
+    <h1>OPNsense dnsmasq + UniFi adoption (option 43)</h1>
+    <p class="date">Date: <time datetime="2025-05-26">May 26, 2025</time></p>
+    <p class="lead">OPNsense dnsmasq + UniFi adoption: how to implement DHCP option 43.</p>
+    <img src="../images/opnsense-dnsmasq-unifi-adoption-option-43/opnsense-unifi-dnsmasq-900x.webp" alt="OPNsense, dnsmasq and UniFi illustration" width="512" height="512" decoding="async">
+
+  <p></p>
+
+    <h2>Introduction</h2>
+    <p>OPNsense is going to remove ISC DHCP from the core packages, so I was forced to switch. The choice between Kea DHCP and dnsmasq was easy enough for my home network; you can read about it in <a href="https://docs.opnsense.org/manual/dnsmasq.html" target="_blank" title="Dnsmasq DNS &amp; DHCP (OPNsense docs)">this article</a> in the OPNsense docs. Plenty of places explain how to implement DHCP option 43, which lets new UniFi devices find the controller automatically when the controller is <em>not</em> on the same subnet/VLAN as your switches and APs. Unfortunately, none of them explain how to do it in OPNsense with dnsmasq (at least, I didn’t find one). Note: this only works with IPv4.</p>
+
+    <h2>Steps</h2>
+
+    <h3>1. Convert the IP address of the controller to a HEX value</h3>
+    <p>Note the IP address of your controller and go to <a href="https://www.browserling.com/tools/ip-to-hex" target="_blank" title="IP to HEX converter">this website</a>. Put in the IP(v4) address, for instance <strong>172.16.30.3</strong>, and convert it. In this example you will get: <strong>AC.10.1E.03</strong>.</p>
+
+    <h3>2. Adjust the HEX value</h3>
+    <p>The <em>periods</em> have to be converted to <em>colons</em>, so in this example you will get: <strong><em>AC:10:1E:03</em></strong>. Now, put <strong><em>01:04:</em></strong> <em>in front</em> of this value, so in this example you will get: <strong><em>01:04:AC:10:1E:03</em></strong> as the end result.</p>
+
+    <h3>3. Make a DHCP tag in OPNsense</h3>
+    <p>Now in OPNsense go to: <strong><em>Services-Dnsmasq DNS &amp; DHCP-DHCP tags</em></strong> and press the <strong>+</strong> to add a value. You can name it anything you like, but it must match the name in the next steps.</p>
+    <table>
+      <caption>Edit DHCP tag</caption>
+      <tbody>
+        <tr><th scope="row">Tag</th><td>ubntdevice</td></tr>
+      </tbody>
+    </table>
+
+   <p></p>
+
+   <img src="../images/opnsense-dnsmasq-unifi-adoption-option-43/edit-dhcp-tag-2400x2400.webp" alt="OPNsense screen for editing a DHCP tag named ubntdevice" width="1130" height="294" loading="lazy" decoding="async">
+
+    <h3>4. Make a DHCP “Match” rule</h3>
+    <p>Now in OPNsense go to: <strong><em>Services-Dnsmasq DNS &amp; DHCP-DHCP options</em></strong> and press the <strong>+</strong> to add a value. The “Value” <strong>must</strong> be “ubnt”; do not change this.</p>
+    <table>
+      <caption>Edit DHCP options</caption>
+      <tbody>
+        <tr><th scope="row">Type</th><td>Match</td></tr>
+        <tr><th scope="row">Option</th><td>vendor-class [60]</td></tr>
+        <tr><th scope="row">Option6</th><td>none</td></tr>
+        <tr><th scope="row">Tag [set]</th><td>ubntdevice</td></tr>
+        <tr><th scope="row">Value</th><td>ubnt</td></tr>
+        <tr><th scope="row">Description</th><td>IPv4 UniFi Adoption Match</td></tr>
+      </tbody>
+    </table>
+
+   <p></p>
+
+    <img src="../images/opnsense-dnsmasq-unifi-adoption-option-43/dhcp-option-match-2400x2400.webp" alt="OPNsense screen for the DHCP option Match rule" width="1129" height="823" loading="lazy" decoding="async">
+
+    <h3>5. Make a DHCP “Set” rule</h3>
+    <p>Now in OPNsense go (again) to: <strong><em>Services-Dnsmasq DNS &amp; DHCP-DHCP options</em></strong> and press the <strong>+</strong> to add a value. The Interface is the interface the DHCP request comes from, i.e. where you connect the device to be adopted. The “Value” is the HEX value you calculated in steps 1 and 2. This rule sets the value that is sent to the client matched in the previous step (4).</p>
+    <table>
+      <caption>Edit DHCP option</caption>
+      <tbody>
+        <tr><th scope="row">Type</th><td>Set</td></tr>
+        <tr><th scope="row">Option</th><td>vendor specific [43]</td></tr>
+        <tr><th scope="row">Option6</th><td>none</td></tr>
+        <tr><th scope="row">Interface</th><td>[Interface UniFi device]</td></tr>
+        <tr><th scope="row">Tag</th><td>ubntdevice</td></tr>
+        <tr><th scope="row">Value</th><td>[HEX value]</td></tr>
+        <tr><th scope="row">Force</th><td>Leave unchecked</td></tr>
+        <tr><th scope="row">Description</th><td>IPv4 UniFi Adoption Set</td></tr>
+      </tbody>
+    </table>
+
+    <p></p>
+
+    <img src="../images/opnsense-dnsmasq-unifi-adoption-option-43/dhcp-option-set-2400x2400.webp" alt="OPNsense screen for the DHCP option Set rule" width="1121" height="1056" loading="lazy" decoding="async">
+
+    <p>Click <strong>Apply</strong> and you are good to go! When you plug in a new UniFi device on a different subnet from your controller, you should see it ready to be adopted on the controller.</p>
+   <img src="../images/opnsense-dnsmasq-unifi-adoption-option-43/adoption-unifi-2400x2400.webp" alt="UniFi controller showing a device ready to be adopted" width="820" height="65" loading="lazy" decoding="async">
+  </article>
+</main>
+
+<footer>&copy; <span id="year"></span> Meganerd.nl</footer>
+
+</body>
+</html>

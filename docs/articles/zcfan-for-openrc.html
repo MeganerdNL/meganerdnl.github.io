@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>zcfan for OpenRC – Meganerd.nl</title>
+<meta name="description" content="OpenRC init file for zcfan.">
+<link rel="stylesheet" href="../css/styles.css">
+<script src="../js/site.js" defer></script>
+</head>
+<body>
+
+<header>
+  <div class="bar">
+    <a class="brand" href="../index.html#home"><img src="../images/meganerdlogo.png" alt="meganerd.nl – home" width="48" height="48"></a>
+    <nav aria-label="Main menu">
+      <a href="../index.html#home">Home</a>
+      <a href="../index.html#about">About</a>
+      <a href="../index.html#articles" aria-current="page">Articles</a>
+      <a href="../index.html#contact">Contact</a>
+    </nav>
+    <form class="search" role="search">
+      <label class="sr" for="q">Search this site</label>
+      <input id="q" type="search" placeholder="Search" autocomplete="off">
+      <ul class="results" id="results" hidden></ul>
+    </form>
+  </div>
+</header>
+
+<main>
+  <p class="back"><a href="../index.html#articles">← Back to articles</a></p>
+  <article class="article">
+    <h1>zcfan for OpenRC</h1>
+    <p class="date">Date: <time datetime="2024-12-25">December 25, 2024</time></p>
+    <p class="lead">OpenRC init file for zcfan.</p>
+    <img src="../images/zcfan-for-openrc/zcfan-openrc-900x.webp" alt="zcfan for OpenRC illustration" width="379" height="442" decoding="async">
+
+  <p></p>
+
+    <p>OpenRC init file I once wrote for <a href="https://github.com/cdown/zcfan" target="_blank">zcfan</a>, a zero-configuration fan control daemon for ThinkPads. zcfan is really simple, with three default fan speeds/temperatures, optionally configurable with a file. If you want more fine-grained control, you could try <a href="https://github.com/vmatare/thinkfan" target="_blank">thinkfan</a>. I also wrote an OpenRC init script for <a href="thinkfan-for-openrc.html">thinkfan</a>.</p>
+
+    <p>I added <a href="https://wiki.gentoo.org/wiki/OpenRC/supervise-daemon" target="_blank">supervise-daemon</a> support for easy management of the service. The code of zcfan-openrc can be found on my <a href="https://github.com/MeganerdNL/zcfan-openrc" target="_blank">GitHub</a>, or you can install it from the <a href="https://aur.archlinux.org/packages/zcfan-openrc" target="_blank">AUR</a>.</p>
+  </article>
+</main>
+
+<footer>&copy; <span id="year"></span> Meganerd.nl</footer>
+
+</body>
+</html>
