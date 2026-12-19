@@ -140,7 +140,7 @@ h1 {
   letter-spacing: -0.01em;
 }
 h2 { margin: 0 0 0.25rem; font: 700 1.25rem Georgia, serif; }
-h3 { margin: 1.75rem 0 0.5rem 0.75rem; font: 700 1.1rem var(--serif); }
+h3 { margin: 1.75rem 0 0.5rem 0.75rem; font: italic 700 1.1rem var(--serif); }
 p { max-width: 38rem; }
 .lead { font-size: 1.2rem; color: var(--muted); }
 
